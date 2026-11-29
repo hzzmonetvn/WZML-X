@@ -2,6 +2,7 @@ from time import time
 
 from .... import LOGGER
 from ....core.torrent_manager import TorrentManager, aria2_name
+from ....helper.ext_utils.bandwidth import bandwidth
 from ...ext_utils.status_utils import (
     EngineStatus,
     MirrorStatus,
@@ -26,14 +27,23 @@ class Aria2Status:
         self.listener = listener
         self.queued = queued
         self.start_time = 0
+        self._counted_upload = 0
         self.seeding = seeding
         self.engine = EngineStatus().STATUS_ARIA2
 
     async def update(self):
+        before = int(self._download.get("completedLength", "0") or 0) if self._download else 0
         self._download = await get_download(self._gid, self._download)
         if self._download.get("followedBy", []):
             self._gid = self._download["followedBy"][0]
             self._download = await get_download(self._gid)
+        after = int(self._download.get("completedLength", "0") or 0)
+        # Charge real transferred bytes, including work lost to a cancel.
+        if self._download:
+            await bandwidth.add(after - before + int(
+                self._download.get("uploadLength", "0") or 0
+            ) - self._counted_upload)
+            self._counted_upload = int(self._download.get("uploadLength", "0") or 0)
 
     def progress(self):
         try:

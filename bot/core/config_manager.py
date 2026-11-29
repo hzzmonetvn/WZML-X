@@ -49,6 +49,7 @@ class Config:
     FILELION_API = ""
     MEDIA_STORE = True
     FORCE_SUB_IDS = ""
+    BANDWIDTH_LIMIT_GB = 1000
     GDRIVE_BLOCKED_EXTENSIONS = ""
     GOFILE_API = ""
     GOFILE_FOLDER_ID = ""

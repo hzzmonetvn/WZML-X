@@ -33,6 +33,7 @@ from ..helper.ext_utils.db_handler import database
 from .config_manager import Config, BinConfig
 from .tg_client import TgClient, db_partition_id
 from .torrent_manager import TorrentManager
+from ..helper.ext_utils.bandwidth import bandwidth
 
 
 def _qbit_password():
@@ -97,6 +98,7 @@ async def update_nzb_options():
 
 
 async def load_settings():
+    await bandwidth.load()
     if not Config.DATABASE_URL:
         return
     for p in ["thumbnails", "tokens", "rclone"]:

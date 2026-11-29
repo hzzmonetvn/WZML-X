@@ -36,6 +36,7 @@ from .ext_utils.bot_utils import (
     sync_to_async,
 )
 from .ext_utils.filter_utils import MessageFilter
+from .ext_utils.bandwidth import bandwidth, get_readable_bytes
 from .ext_utils.gdrive_guard import blocked_gdrive_to_gdrive
 from .ext_utils.bulk_links import extract_bulk_links
 from .ext_utils.files_utils import (
@@ -323,6 +324,14 @@ class TaskConfig:
         return seats
 
     async def before_start(self):
+        if not bandwidth.can_start():
+            snap = bandwidth.snapshot()
+            raise ValueError(
+                "Monthly bandwidth budget spent: "
+                f"{get_readable_bytes(snap['used'])} of "
+                f"{get_readable_bytes(snap['limit'])} used. "
+                "New tasks resume after the 30-day period resets."
+            )
         self.name_swap = (
             self.name_swap
             or self.user_dict.get("NAME_SWAP", False)
