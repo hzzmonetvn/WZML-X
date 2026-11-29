@@ -46,6 +46,11 @@ from ..helper.mirror_leech_utils.download_utils.aria2_download import (
 from ..helper.mirror_leech_utils.download_utils.direct_downloader import (
     add_direct_download,
 )
+from ..helper.mirror_leech_utils.download_utils.sourceforge_select import (
+    ask_mirror,
+    with_mirror,
+)
+from ..helper.ext_utils.sourceforge_mirrors import is_sourceforge
 from ..helper.mirror_leech_utils.download_utils.direct_link_generator import (
     direct_link_generator,
 )
@@ -555,6 +560,13 @@ class Mirror(TaskListener):
                 headers += (
                     f" authorization: Basic {b64encode(auth.encode()).decode('ascii')}"
                 )
+            if is_sourceforge(self.link) and self.multi <= 1:
+                mirror = await ask_mirror(self, self.link)
+                if self.is_cancelled:
+                    return
+                if mirror:
+                    self.link = with_mirror(self.link, mirror)
+                    headers = args["-h"]
             await add_aria2_download(self, path, headers, ratio, seed_time)
 
 

@@ -151,6 +151,9 @@ async def add_handlers():
         CallbackQueryHandler(confirm_selection, filters=regex("^sel"))
     )
     TgClient.bot.add_handler(
+        CallbackQueryHandler(mirror_select, filters=regex("^sfm "))
+    )
+    TgClient.bot.add_handler(
         MessageHandler(
             remove_from_queue,
             filters=command(BotCommands.ForceStartCommand, case_sensitive=True)

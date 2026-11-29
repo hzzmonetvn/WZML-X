@@ -36,6 +36,7 @@ from .ext_utils.bot_utils import (
     sync_to_async,
 )
 from .ext_utils.filter_utils import MessageFilter
+from .ext_utils.gdrive_guard import blocked_gdrive_upload
 from .ext_utils.bulk_links import extract_bulk_links
 from .ext_utils.files_utils import (
     SevenZ,
@@ -525,6 +526,9 @@ class TaskConfig:
                 and self.up_dest != "mega:"
             ):
                 await self.is_token_exists(self.up_dest, "up")
+
+            if block_message := await blocked_gdrive_upload(self):
+                raise ValueError(block_message)
 
             if self.up_dest == "rcl":
                 if self.is_clone:
