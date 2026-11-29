@@ -165,3 +165,43 @@ journalctl -u alist-proxy.service -n 30 --no-pager
 Kiểm tra: gọi `/api/fs/get` với token AList rồi tải `raw_url` bằng `Range: bytes=0-2047`; phải trả `206` kèm `Content-Range`. Gọi trực tiếp không có `sign` phải trả `{"code":401,"msg":"expire missing"}`.
 
 Không publish `5243`/`5244` ra ngoài; firewall chỉ mở `80/443`. Nếu đổi token AList, cập nhật `/opt/alist-proxy/.env` rồi restart unit — proxy ký và xác thực bằng chính token đó.
+
+## 8. Cập nhật mã nguồn: bắt buộc push trước khi restart
+
+`start.sh` chạy `python update.py` trước khi khởi động bot. `update.py` đọc `UPSTREAM_REPO`/`UPSTREAM_BRANCH` trong `config.py`, xoá `.git`, `git init` và `git reset --hard origin/<branch>`.
+
+Hệ quả: container luôn chạy đúng mã trên GitHub, không phải mã trong cây deploy. Sửa file trong `/home/opc/wzml-deploy` hoặc build image từ mã chưa push sẽ bị ghi đè ngay lần restart kế tiếp.
+
+Quy trình đúng:
+
+1. Sửa trong `/home/opc/wzml`.
+2. Commit và push lên `origin/wzv3-dev`.
+3. `systemctl --user restart wzml.service`.
+4. Kiểm tra file mới có trong container: `podman exec wzml-deploy_app_1 ls /usr/src/app/<path>`.
+
+Bỏ qua bước 2 thì thay đổi biến mất mà không có lỗi nào trong log.
+
+## 9. Chặn đích Google Drive
+
+User thường không mirror lên Google Drive được; owner và sudo được miễn. `/leech`, `/uphoster` và clone không bị ảnh hưởng.
+
+Chặn ở cuối `before_start` trong `bot/helper/common.py`, sau khi `up_dest` đã phân giải xong, trước khi bắt đầu tải. Phạm vi chặn:
+
+- ID thư mục Drive (19 hoặc 33 ký tự), `gdl`, `root`.
+- Remote rclone có `type = drive`, kể cả gọi qua `type = alias`.
+- Remote rclone không phải Drive (OneDrive, S3, …) vẫn dùng được.
+
+Khi bị chặn, người dùng thấy thông báo và task dừng ngay, không tải byte nào. Nếu cần cho một user cụ thể, thêm vào `SUDO_USERS`; không cần sửa code.
+
+## 10. Chọn mirror SourceForge
+
+Với link `sourceforge.net`, bot lấy danh sách mirror từ SourceForge, đo latency song song rồi gửi nút chọn trước khi tải:
+
+- Hiện 6 mirror nhanh nhất, mỗi nút kèm latency đo được.
+- **Auto (fastest)** dùng mirror nhanh nhất; tự chọn sau 120 giây nếu không ai bấm.
+- **Cancel** dừng task.
+- Chỉ áp dụng khi tải một link (`multi <= 1`); bulk giữ `autoselect` để không treo hàng loạt.
+
+URL cuối cùng thêm `use_mirror=<mirror>`. Đây là cơ chế chính thức của SourceForge, nên chữ ký và token của URL vẫn hợp lệ.
+
+Đo trên VPS: 23 mirror, latency 0,10–2,04 giây, throughput 0,3–1,4 MB/s. `zenlayer` thường nhanh nhất, `onboardcloud` chậm nhất.

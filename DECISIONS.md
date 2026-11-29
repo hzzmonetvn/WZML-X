@@ -83,3 +83,36 @@
 **Không chọn:** Thêm route `/telecloud/s/*` trong Caddy trỏ sang 8091. Host `telecloud.` đã tồn tại và đúng vai trò; thêm đường thứ hai chỉ tăng bề mặt cấu hình.
 
 **Kiểm tra:** Upload thử qua API nội bộ trả `share_link` dạng `http://127.0.0.1:8091/s/<token>`; thay host bằng `telecloud.hzzmonet.io.vn` trả `200` và trang có tên file. Link qua `files.hzzmonet.io.vn/telecloud/s/...` trả trang AList. Đã xóa file test (soft delete + clear `share_token`), hai link test trả `404`.
+
+## Chặn mirror lên Google Drive cho user thường
+
+**Chọn:** kiểm tra ở cuối `before_start`, sau khi `up_dest` đã chốt, trước khi tải byte nào. Chặn đích Drive tích hợp (ID 19/33 ký tự, `gdl`, `root`) và remote rclone có `type = drive`, kể cả đi qua alias. Miễn owner và sudo. Không đụng `/leech`, `/uphoster`, clone.
+
+**Không chọn:**
+- *Chặn trong `add_gd_download`* — đã tải xong mới báo, tốn băng thông và thời gian.
+- *Chặn theo tên remote rclone* — đổi tên remote là lách được; đọc `type` mới đúng.
+- *Chặn cả remote rclone khác* — không cần thiết, OneDrive/S3 không phải vấn đề.
+
+**Đánh đổi:** alias chỉ phân giải một cấp; chuỗi alias lồng nhau sâu hơn sẽ lọt. Config rclone đọc lỗi thì cho qua (fail-open) để không chặn nhầm khi file chưa có.
+
+**Kiểm tra:** `tests/test_gdrive_guard.py` (5 test) và chạy trong process thật — `root`/`gdl`/ID 19/33 ký tự/`type=drive`/alias→drive đều BLOCK; OneDrive, leech, uphoster, owner đều allow.
+
+## Chọn mirror SourceForge trước khi tải
+
+**Chọn:** lấy danh sách mirror từ `/settings/mirror_choices` của SourceForge, đo song song bằng request `?use_mirror=` (8 cùng lúc, timeout 8 giây), xếp theo latency, gửi nút 6 mirror nhanh nhất kèm "Auto" và "Cancel"; tự chọn nhanh nhất sau 120 giây. URL cuối cùng thêm `use_mirror=<mirror>`; chỉ áp dụng cho link `sourceforge.net` đi qua aria2.
+
+**Không chọn:**
+- *Danh sách mirror cố định* — mirror chết dần; đo thật mới đúng.
+- *Chỉ ưu tiên Singapore* — đếm được mirror nhanh nhất ở đây là Hà Lan/Riga, không phải Singapore.
+- *Chặn cả bulk (`multi > 1`)* — hàng trăm task sẽ treo chờ chọn; bulk giữ `autoselect`.
+- *Redirect thủ công thay `use_mirror`* — URL ký của SourceForge gắn với mirror, tự thay host sẽ hỏng.
+
+**Dữ liệu đo từ VPS:** 23 mirror; latency 0,10–2,04 giây; throughput 0,3–1,4 MB/s; `zenlayer` nhanh nhất (1,1 MB/s), `onboardcloud` chậm nhất (2,0 giây handshake).
+
+**Kiểm tra:** `list_mirrors` trả 23 mirror thật, project sai trả rỗng, `with_mirror` giữ query cũ; tải thật `zenlayer` 1102 KB/s so với `yer` 566 KB/s, đúng host đích.
+
+## `update.py` ghi đè code khi khởi động
+
+**Phát hiện:** image build từ cây deploy vẫn chạy code cũ vì `start.sh` gọi `update.py`, mà `UPSTREAM_REPO` trỏ về repo này trên GitHub. Code chưa push sẽ bị `git reset --hard` xoá ngay lần khởi động sau.
+
+**Hệ quả:** mọi thay đổi phải push lên `wzv3-dev` trước khi restart, nếu không sẽ mất. Đã ghi vào runbook.
