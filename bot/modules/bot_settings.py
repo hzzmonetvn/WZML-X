@@ -177,6 +177,7 @@ DEFAULT_DESP = {
     "FILELION_API": "FileLion.cc API key for direct download support.",
     "MEDIA_STORE": "Store media metadata for re-upload. Default: True.",
     "FORCE_SUB_IDS": "Channel/Group IDs for force subscription. Space-separated.",
+    "GDRIVE_BLOCKED_EXTENSIONS": "File extensions refused when the upload destination is Google Drive. Space-separated, e.g. exe msi apk. Other destinations are unaffected.",
     "GOFILE_API": "Gofile.io API token for file uploads.",
     "GOFILE_FOLDER_ID": "Gofile.io folder ID for uploads.",
     "GOFILE_AUTO_CREATE_FOLDER": "With no GOFILE_FOLDER_ID, make a folder per upload instead of using the account root. Default: False.",

@@ -36,7 +36,7 @@ from .ext_utils.bot_utils import (
     sync_to_async,
 )
 from .ext_utils.filter_utils import MessageFilter
-from .ext_utils.gdrive_guard import blocked_gdrive_upload
+from .ext_utils.gdrive_guard import blocked_gdrive_to_gdrive
 from .ext_utils.bulk_links import extract_bulk_links
 from .ext_utils.files_utils import (
     SevenZ,
@@ -527,9 +527,6 @@ class TaskConfig:
             ):
                 await self.is_token_exists(self.up_dest, "up")
 
-            if block_message := await blocked_gdrive_upload(self):
-                raise ValueError(block_message)
-
             if self.up_dest == "rcl":
                 if self.is_clone:
                     if not is_rclone_path(self.link):
@@ -567,6 +564,9 @@ class TaskConfig:
                     self.link
                 ) != self.get_config_path(self.up_dest):
                     raise ValueError("You must use the same config to clone!")
+
+            if block_message := await blocked_gdrive_to_gdrive(self):
+                raise ValueError(block_message)
         else:
             self.leech_dests = self.own_leech_dests()
 

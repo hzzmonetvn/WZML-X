@@ -53,6 +53,9 @@ from ..helper.mirror_leech_utils.download_utils.aria2_download import (
 from ..helper.mirror_leech_utils.download_utils.direct_downloader import (
     add_direct_download,
 )
+from ..helper.mirror_leech_utils.download_utils.dest_select import (
+    ask_destination,
+)
 from ..helper.mirror_leech_utils.download_utils.sourceforge_select import (
     ask_mirror,
     with_mirror,
@@ -103,6 +106,33 @@ class MirrorPickStatus:
 
 
 class Mirror(TaskListener):
+    async def _pick_destination(self):
+        """Ask where to upload when -up was given without a value."""
+        async with task_dict_lock:
+            task_dict[self.mid] = MirrorPickStatus(self)
+        try:
+            choice = await ask_destination(self)
+        finally:
+            async with task_dict_lock:
+                task_dict.pop(self.mid, None)
+        if choice is None:
+            return None
+        kind, value = choice
+        if kind == "leech":
+            self.is_leech = True
+            self.up_dest = ""
+        elif kind == "uphoster":
+            self.is_uphoster = True
+            services = self.user_dict.get("UPHOSTER_SERVICE", "")
+            names = [s for s in services.split(",") if s]
+            if value not in names:
+                names.append(value)
+            self.user_dict = {**self.user_dict, "UPHOSTER_SERVICE": ",".join(names)}
+            self.up_dest = ""
+        else:
+            self.up_dest = value
+        return choice
+
     def __init__(
         self,
         client,
@@ -229,6 +259,7 @@ class Mirror(TaskListener):
         self.seed = args["-d"]
         self.name = args["-n"]
         self.up_dest = args["-up"]
+        asked_destination = "-up" in self.message.text and not self.up_dest
         self.dump_dest = args["-ud"]
         self.category = args["-gc"]
         self.rc_flags = args["-rcf"]
@@ -447,6 +478,14 @@ class Mirror(TaskListener):
 
         # Keep the user's SourceForge URL: link resolution rewrites it to a mirror host.
         sourceforge_url = self.link if is_sourceforge(self.link) else ""
+
+        if asked_destination:
+            choice = await self._pick_destination()
+            if self.is_cancelled:
+                return
+            if choice is None:
+                await delete_links(self.message)
+                return
 
         try:
             await self.before_start()

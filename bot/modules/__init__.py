@@ -13,6 +13,7 @@ from .chat_permission import (
 from .clone import clone_node
 from .exec import aioexecute, execute, clear
 from .file_selector import select, confirm_selection
+from .dest_select import dest_choice
 from .sourceforge_mirror import mirror_select
 from .force_start import remove_from_queue
 from .gd_count import count_node
@@ -86,6 +87,7 @@ __all__ = [
     "gdrive_search",
     "select_type",
     "mirror_select",
+    "dest_choice",
     "arg_usage",
     "uphoster",
     "mirror",

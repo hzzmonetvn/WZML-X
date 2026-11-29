@@ -49,6 +49,7 @@ class Config:
     FILELION_API = ""
     MEDIA_STORE = True
     FORCE_SUB_IDS = ""
+    GDRIVE_BLOCKED_EXTENSIONS = ""
     GOFILE_API = ""
     GOFILE_FOLDER_ID = ""
     GOFILE_AUTO_CREATE_FOLDER = False

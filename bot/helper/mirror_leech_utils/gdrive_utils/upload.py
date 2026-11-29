@@ -13,6 +13,7 @@ from tenacity import (
 
 from ....core.config_manager import Config
 from ...ext_utils.bot_utils import async_to_sync, SetInterval
+from ...ext_utils.gdrive_guard import blocked_extension
 from ...ext_utils.files_utils import get_mime_type
 from ...mirror_leech_utils.gdrive_utils.helper import GoogleDriveHelper
 
@@ -42,6 +43,10 @@ class GoogleDriveUpload(GoogleDriveHelper):
 
     def upload(self):
         self.user_setting()
+        blocked = blocked_extension(self.listener.name, self.listener.user_dict)
+        if blocked:
+            self.listener.on_upload_error(blocked)
+            return
         LOGGER.info(f"Uploading: {self._path}")
         self._updater = SetInterval(self.update_interval, self.progress)
         dir_id = None
