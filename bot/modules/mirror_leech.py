@@ -10,7 +10,14 @@ from aiofiles import open as aiopen
 from aiofiles.os import path as aiopath
 from bot.core.config_manager import Config
 
-from .. import DOWNLOAD_DIR, LOGGER, bot_loop, task_dict_lock, user_data
+from .. import (
+    DOWNLOAD_DIR,
+    LOGGER,
+    bot_loop,
+    task_dict,
+    task_dict_lock,
+    user_data,
+)
 from ..core.seedr_client import SeedrClient
 from ..helper.ext_utils.bot_utils import (
     COMMAND_USAGE,
@@ -80,6 +87,19 @@ from ..helper.telegram_helper.message_utils import (
     get_tg_link_message,
     send_message,
 )
+
+
+class MirrorPickStatus:
+    """Placeholder in task_dict while the user picks a SourceForge mirror."""
+
+    def __init__(self, listener):
+        self.listener = listener
+
+    def gid(self):
+        return ""
+
+    def name(self):
+        return self.listener.name
 
 
 class Mirror(TaskListener):
@@ -425,6 +445,9 @@ class Mirror(TaskListener):
         if len(self.link) > 0:
             LOGGER.info(self.link)
 
+        # Keep the user's SourceForge URL: link resolution rewrites it to a mirror host.
+        sourceforge_url = self.link if is_sourceforge(self.link) else ""
+
         try:
             await self.before_start()
         except Exception as e:
@@ -560,12 +583,16 @@ class Mirror(TaskListener):
                 headers += (
                     f" authorization: Basic {b64encode(auth.encode()).decode('ascii')}"
                 )
-            if is_sourceforge(self.link) and self.multi <= 1:
-                mirror = await ask_mirror(self, self.link)
+            if sourceforge_url and self.multi <= 1:
+                async with task_dict_lock:
+                    task_dict[self.mid] = MirrorPickStatus(self)
+                mirror = await ask_mirror(self, sourceforge_url)
+                async with task_dict_lock:
+                    task_dict.pop(self.mid, None)
                 if self.is_cancelled:
                     return
                 if mirror:
-                    self.link = with_mirror(self.link, mirror)
+                    self.link = with_mirror(sourceforge_url, mirror)
                     headers = args["-h"]
             await add_aria2_download(self, path, headers, ratio, seed_time)
 

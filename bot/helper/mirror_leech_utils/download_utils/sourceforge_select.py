@@ -3,27 +3,13 @@ from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 from aiohttp import ClientSession
 
-from .... import LOGGER, task_dict, task_dict_lock
-from ...ext_utils.bot_utils import new_task
-from ...ext_utils.sourceforge_mirrors import is_sourceforge, rank_mirrors
+from .... import LOGGER
+from ...ext_utils.sourceforge_mirrors import rank_mirrors
 from ...telegram_helper.button_build import ButtonMaker
 from ...telegram_helper.message_utils import send_message
 
 MIRROR_WAIT_SECONDS = 120
 MIRROR_BUTTONS = 6
-
-
-def pending_mirror(user_id):
-    with task_dict_lock:
-        for task in task_dict.values():
-            listener = getattr(task, "listener", None)
-            if (
-                listener is not None
-                and listener.user_id == user_id
-                and getattr(listener, "_sf_wait", None) is not None
-            ):
-                return listener
-    return None
 
 
 def with_mirror(url, mirror):
@@ -44,7 +30,6 @@ def _menu(listener, ranked):
     return buttons.build_menu(b_cols=2)
 
 
-@new_task
 async def ask_mirror(listener, url):
     """Ask the user to pick a SourceForge mirror before the download starts."""
     try:
