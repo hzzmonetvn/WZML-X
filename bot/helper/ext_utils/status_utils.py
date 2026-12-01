@@ -18,7 +18,7 @@ from ... import (
 )
 from ...core.config_manager import Config
 from ..telegram_helper.button_build import ButtonMaker
-from .rich_status import build_rich_status
+from .rich_status import bandwidth_text, build_rich_status
 
 SIZE_UNITS = ["B", "KB", "MB", "GB", "TB", "PB"]
 
@@ -342,12 +342,14 @@ async def get_readable_message(sid, is_user, page_no=1, status="All", page_step=
     button = buttons.build_menu(8)
     msg += f"\n┟ <b>CPU</b> → {cpu_percent()}% | <b>F</b> → {get_readable_file_size(disk_usage(DOWNLOAD_DIR).free)} [{round(100 - disk_usage(DOWNLOAD_DIR).percent, 1)}%]"
     msg += f"\n┖ <b>RAM</b> → {virtual_memory().percent}% | <b>UP</b> → {get_readable_time(time() - bot_start_time)}"
-    if rich:
+    if rich and Config.NEW_STATUS_MESSAGE:
         try:
             return InputRichMessage(blocks=build_rich_status(tasks, sid, is_user)), button
         except Exception as err:
             LOGGER.warning(f"rich status failed, falling back to html: {err}")
-            return InputRichMessage(
-                html=msg.replace("\n", "<br>"), skip_entity_detection=True
-            ), button
+    msg += f"\n<b>Bandwidth</b> → {bandwidth_text()}"
+    if rich:
+        return InputRichMessage(
+            html=msg.replace("\n", "<br>"), skip_entity_detection=True
+        ), button
     return msg, button

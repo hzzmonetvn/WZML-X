@@ -116,3 +116,9 @@
 **Phát hiện:** image build từ cây deploy vẫn chạy code cũ vì `start.sh` gọi `update.py`, mà `UPSTREAM_REPO` trỏ về repo này trên GitHub. Code chưa push sẽ bị `git reset --hard` xoá ngay lần khởi động sau.
 
 **Hệ quả:** mọi thay đổi phải push lên `wzv3-dev` trước khi restart, nếu không sẽ mất. Đã ghi vào runbook.
+
+## Giao diện status mới mặc định tắt
+
+**Chọn:** `NEW_STATUS_MESSAGE = False` trong `/bsetting` giữ giao diện cũ, kể cả khi dùng ảnh. Bật `True` để dùng lại bảng mới và custom emoji khi không dùng ảnh. Cả hai giao diện vẫn hiện băng thông còn lại.
+
+**Không chọn:** thay ID emoji hoặc xóa giao diện mới; giữ nguyên để có thể bật lại khi cần.

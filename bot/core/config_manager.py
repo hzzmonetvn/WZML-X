@@ -152,6 +152,7 @@ class Config:
     SET_COMMANDS = True
     STATUS_LIMIT = 10
     STATUS_UPDATE_INTERVAL = 15
+    NEW_STATUS_MESSAGE = False
     STOP_DUPLICATE = False
     STREAMWISH_API = ""
     SUDO_USERS = ""
