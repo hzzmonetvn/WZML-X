@@ -128,3 +128,9 @@
 **Chọn:** hai biến `AD_BUTTON_1` và `AD_BUTTON_2` trong `/bsetting`, định dạng `Tên nút | URL`. Nút trống hoặc URL không hợp lệ không hiển thị. Áp dụng cho status và kết quả mirror gửi cho người dùng, không thêm vào log quản trị.
 
 **Không chọn:** cấu hình riêng cho từng loại tin hoặc hardcode link; hai biến dùng chung đủ để đổi tên, đổi link hoặc ẩn từng nút độc lập.
+
+## Link tải GitHub Actions và chọn proxy GitHub
+
+**Chọn:** đổi link artifact công khai sang ZIP của `nightly.link`. Link cả run trỏ đến danh sách để người dùng chọn artifact. Link tải GitHub thường đi qua aria2 có menu 21 proxy; `GitHub Direct` hoặc không chọn trong 60 giây thì giữ nguyên URL gốc.
+
+**Không chọn:** tự dùng proxy hoặc gửi URL có query/fragment hay request có credential qua proxy; bulk và RSS cũng tải thẳng để không chờ nút. Không tự gom toàn bộ artifact của một run vì `nightly.link` cung cấp ZIP theo từng artifact.

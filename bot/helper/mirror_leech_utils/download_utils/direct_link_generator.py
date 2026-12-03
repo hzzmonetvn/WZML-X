@@ -17,6 +17,7 @@ from curl_cffi import Session as CurlSession
 
 from ....core.config_manager import Config
 from ...ext_utils.exceptions import DirectDownloadLinkException
+from ...ext_utils.github_links import github_actions_link, is_github_download
 from ...ext_utils.help_messages import PASSWORD_ERROR_MESSAGE
 from ...ext_utils.links_utils import is_share_link
 from ...ext_utils.status_utils import speed_string_to_bytes
@@ -186,7 +187,7 @@ def direct_link_generator(link):
         return osdn(link)
     elif "sourceforge.net" in domain:
         return sourceforge(link)
-    elif "github.com" in domain:
+    elif domain in ("github.com", "raw.githubusercontent.com"):
         return github(link)
     elif "transfer.it" in domain:
         return transfer_it(link)
@@ -842,16 +843,17 @@ def yandex_disk(url: str) -> str:
 
 
 def github(url):
-    """GitHub direct links generator"""
-    try:
-        findall(r"\bhttps?://.*github\.com.*releases\S+", url)[0]
-    except IndexError as e:
-        raise DirectDownloadLinkException("No GitHub Releases links found") from e
-    with create_scraper() as session:
-        _res = session.get(url, stream=True, allow_redirects=False)
-        if "location" in _res.headers:
-            return _res.headers["location"]
-        raise DirectDownloadLinkException("ERROR: Can't extract the link")
+    if action := github_actions_link(url):
+        link, is_artifact = action
+        if is_artifact:
+            return link
+        raise DirectDownloadLinkException(
+            f"ERROR: Choose a GitHub Actions artifact at {link} and send its download link."
+        )
+    if is_github_download(url):
+        # Let the download engine follow redirects and keep the original URL usable.
+        return url
+    raise DirectDownloadLinkException("No GitHub file download link found")
 
 
 def hxfile(url):

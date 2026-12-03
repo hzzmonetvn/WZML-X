@@ -6,6 +6,7 @@ from pyrogram.types import BotCommand
 
 from ..core.config_manager import Config
 from ..helper.ext_utils.help_messages import BOT_COMMANDS
+from ..helper.mirror_leech_utils.download_utils.github_select import github_proxy_choice
 from ..helper.telegram_helper.bot_commands import BotCommands
 from ..helper.telegram_helper.filters import CustomFilters
 from ..modules import *
@@ -155,6 +156,11 @@ async def add_handlers():
     )
     TgClient.bot.add_handler(
         CallbackQueryHandler(dest_choice, filters=regex("^dsel "))
+    )
+    TgClient.bot.add_handler(
+        CallbackQueryHandler(
+            github_proxy_choice, filters=regex(r"^ghpick [0-9a-f]{16} [0-9]{1,2}$")
+        )
     )
     TgClient.bot.add_handler(
         MessageHandler(

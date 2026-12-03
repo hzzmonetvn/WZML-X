@@ -13,6 +13,7 @@ from bot.core.config_manager import Config
 from .. import (
     DOWNLOAD_DIR,
     LOGGER,
+    aria2_options,
     bot_loop,
     task_dict,
     task_dict_lock,
@@ -31,6 +32,11 @@ from ..helper.ext_utils.status_utils import (
     get_readable_time,
 )
 from ..helper.ext_utils.exceptions import DirectDownloadLinkException
+from ..helper.ext_utils.github_links import (
+    github_actions_link,
+    is_github_download,
+    is_proxy_eligible,
+)
 from ..helper.ext_utils.links_utils import (
     is_gdrive_id,
     is_gdrive_link,
@@ -65,6 +71,7 @@ from ..helper.mirror_leech_utils.download_utils.direct_link_generator import (
     direct_link_generator,
 )
 from ..helper.mirror_leech_utils.download_utils.gd_download import add_gd_download
+from ..helper.mirror_leech_utils.download_utils.github_select import pick_github_url
 from ..helper.mirror_leech_utils.download_utils.jd_download import add_jd_download
 from ..helper.mirror_leech_utils.download_utils.mega_download import add_mega_download
 from ..helper.mirror_leech_utils.download_utils.nzb_downloader import add_nzb
@@ -536,6 +543,10 @@ class Mirror(TaskListener):
                 self.is_jd = False
                 self.is_qbit = False
 
+        github_auth = headers or args["-au"] or args["-ap"] or any(
+            aria2_options.get(key)
+            for key in ("header", "http-user", "http-passwd", "load-cookies", "referer")
+        )
         if (
             isinstance(self.link, str)
             and not self.is_jd
@@ -570,8 +581,14 @@ class Mirror(TaskListener):
                     return
 
             if isinstance(self.link, str) and (
-                (content_type := await get_content_type(self.link)) is None
-                or re_match(r"text/html|text/plain", content_type)
+                github_actions_link(self.link)
+                or (
+                    not is_github_download(self.link)
+                    and (
+                        (content_type := await get_content_type(self.link)) is None
+                        or re_match(r"text/html|text/plain", content_type)
+                    )
+                )
             ):
                 try:
                     self.link = await sync_to_async(direct_link_generator, self.link)
@@ -593,6 +610,19 @@ class Mirror(TaskListener):
                     await self.remove_from_same_dir()
                     await delete_links(self.message)
                     return
+
+        if (
+            (github_auth or headers)
+            and isinstance(self.link, str)
+            and self.link.startswith("https://nightly.link/")
+        ):
+            await send_message(
+                self.message,
+                "Nightly Link only supports public artifacts. Retry without custom headers or credentials.",
+            )
+            await self.remove_from_same_dir()
+            await delete_links(self.message)
+            return
 
         if file_ is not None:
             await TelegramDownloadHelper(self).add_download(
@@ -633,6 +663,13 @@ class Mirror(TaskListener):
                 if mirror:
                     self.link = with_mirror(sourceforge_url, mirror)
                     headers = args["-h"]
+            elif (
+                self.multi <= 1
+                and not (self.multi_tag or self.bulk or self.is_rss)
+                and not (github_auth or headers)
+                and is_proxy_eligible(self.link)
+            ):
+                self.link = await pick_github_url(self, self.link)
             await add_aria2_download(self, path, headers, ratio, seed_time)
 
 
