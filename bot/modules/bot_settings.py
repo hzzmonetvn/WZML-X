@@ -18,6 +18,7 @@ from pyrogram.types import (
     InputRichMessage,
 )
 from functools import partial
+from html import escape
 from io import BytesIO
 from os import getcwd, getenv
 from shlex import quote as shlex_quote
@@ -65,7 +66,11 @@ from ..helper.ext_utils.db_handler import database
 from ..core.jdownloader_booter import jdownloader
 from ..helper.ext_utils.task_manager import start_from_queued
 from ..helper.mirror_leech_utils.rclone_utils.serve import rclone_serve_booter
-from ..helper.telegram_helper.button_build import ButtonMaker
+from ..helper.telegram_helper.button_build import (
+    AD_BUTTON_KEYS,
+    ButtonMaker,
+    parse_ad_button,
+)
 from ..helper.telegram_helper.bot_commands import BotCommands
 from ..helper.telegram_helper.message_utils import (
     delete_message,
@@ -137,6 +142,8 @@ BOOL_VARS = [
 ]
 
 DEFAULT_DESP = {
+    "AD_BUTTON_1": "First ad/donation button on status and mirror results. Enter Label | https://example.com. Reset to hide it.",
+    "AD_BUTTON_2": "Second ad/donation button on status and mirror results. Enter Label | https://example.com. Reset to hide it.",
     "AS_DOCUMENT": "Send files as document instead of media. Default: False.",
     "AUTHORIZED_CHATS": "User/Chat IDs authorized to use the bot. Space-separated. Supports thread IDs with | separator.",
     "BASE_URL": "Public URL for torrent web file selection. Format: http://ip or http://ip:port.",
@@ -455,6 +462,8 @@ async def get_buttons(key=None, edit_type=None, edit_mode=False):
             value = Config.get(key)
             if value == "":
                 value = "None"
+            if key in AD_BUTTON_KEYS:
+                value = escape(str(value))
             msg += f"<b>Current Value:</b> <code>{value}</code>\n\n"
             buttons.data_button(
                 "View Value", f"botset showvar {key}", position="header"
@@ -773,7 +782,14 @@ async def update_buttons(message, key=None, edit_type=None, edit_mode=False):
 async def edit_variable(_, message, pre_message, key):
     handler_dict[message.chat.id] = False
     value = message.text
-    if value.lower() == "true":
+    if key in AD_BUTTON_KEYS:
+        if not (ad := parse_ad_button(value)):
+            await send_message(
+                message, "Use Label | https://example.com, or Reset to hide the button."
+            )
+            return
+        value = " | ".join(ad)
+    elif value.lower() == "true":
         value = True
     elif value.lower() == "false":
         value = False

@@ -1,5 +1,9 @@
+from urllib.parse import urlsplit
+
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from pyrogram.enums import ButtonStyle
+
+from ...core.config_manager import Config
 
 URL_SCHEMES = ("http://", "https://", "tg://")
 
@@ -18,6 +22,30 @@ def valid_url(link):
     if any(ch.isspace() for ch in text):
         return ""
     return text
+
+
+AD_BUTTON_KEYS = ("AD_BUTTON_1", "AD_BUTTON_2")
+
+
+def parse_ad_button(value):
+    if not isinstance(value, str):
+        return None
+    label, _, url = value.partition("|")
+    label, url = label.strip(), valid_url(url)
+    try:
+        parts = urlsplit(url)
+        if (
+            label
+            and parts.scheme in ("http", "https")
+            and parts.hostname
+            and parts.username is None
+            and (parts.port is None or parts.port > 0)
+            and not any(ord(char) < 32 for char in url)
+        ):
+            return label, url
+    except ValueError:
+        pass
+    return None
 
 
 class ButtonMaker:
@@ -52,6 +80,14 @@ class ButtonMaker:
         self.buttons[position if position in self.buttons else "default"].append(
             InlineKeyboardButton(text=key, callback_data=data, style=_btn_style(style))
         )
+
+    def add_ad_buttons(self):
+        added = False
+        for key in AD_BUTTON_KEYS:
+            if ad := parse_ad_button(getattr(Config, key)):
+                self.url_button(*ad, position="l_body")
+                added = True
+        return added
 
     def build_menu(self, b_cols=1, h_cols=8, fb_cols=2, lb_cols=2, f_cols=8):
         def chunk(lst, n):

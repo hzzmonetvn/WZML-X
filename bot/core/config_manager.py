@@ -7,6 +7,8 @@ from ..helper.ext_utils.deprecations import Deprecations
 
 
 class Config:
+    AD_BUTTON_1 = ""
+    AD_BUTTON_2 = ""
     ALLDEBRID_API_KEY = ""
     ALLDEBRID_NO_SEED_TIMEOUT = 180
     AS_DOCUMENT = False

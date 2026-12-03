@@ -575,6 +575,7 @@ class TaskListener(TaskConfig):
                 multi_link_msg = multi_link_msg.strip()
                 link = None
 
+            buttons = ButtonMaker()
             if (
                 link
                 or rclone_path
@@ -582,7 +583,6 @@ class TaskListener(TaskConfig):
                 and not self.private_link
                 or multi_links
             ):
-                buttons = ButtonMaker()
                 if link and Config.SHOW_CLOUD_LINK:
                     if "mega.nz" in link:
                         btn_label = "🔗 Mega Link"
@@ -635,11 +635,15 @@ class TaskListener(TaskConfig):
                 group_msg += multi_link_msg + "\n"
                 msg += multi_link_msg + "\n"
 
+            log_button = button
+            if not self.is_clone and not self.is_uphoster and buttons.add_ad_buttons():
+                button = buttons.build_menu(2)
+
             if self.bot_pm and self.is_super_chat:
                 await send_message(self.user_id, msg, button)
 
             if hasattr(Config, "MIRROR_LOG_ID") and Config.MIRROR_LOG_ID:
-                await send_message(Config.MIRROR_LOG_ID, msg, button)
+                await send_message(Config.MIRROR_LOG_ID, msg, log_button)
 
             await send_message(self.message, group_msg, button)
         if self.seed:

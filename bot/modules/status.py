@@ -52,7 +52,9 @@ async def task_status(_, message):
 ┟ <b>CPU</b> → {cpu_percent()}% | <b>F</b> → {free} [{round(100 - disk_usage(DOWNLOAD_DIR).percent, 1)}%]
 ┖ <b>RAM</b> → {virtual_memory().percent}% | <b>UP</b> → {currentTime}
 """
-        reply_message = await send_message(message, msg)
+        buttons = ButtonMaker()
+        button = buttons.build_menu() if buttons.add_ad_buttons() else None
+        reply_message = await send_message(message, msg, button)
         await auto_delete_message(message, reply_message)
     else:
         text = message.text.split()

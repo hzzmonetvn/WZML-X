@@ -122,3 +122,9 @@
 **Chọn:** `NEW_STATUS_MESSAGE = False` trong `/bsetting` giữ giao diện cũ, kể cả khi dùng ảnh. Bật `True` để dùng lại bảng mới và custom emoji khi không dùng ảnh. Cả hai giao diện vẫn hiện băng thông còn lại.
 
 **Không chọn:** thay ID emoji hoặc xóa giao diện mới; giữ nguyên để có thể bật lại khi cần.
+
+## Hai nút quảng cáo và donate dùng chung
+
+**Chọn:** hai biến `AD_BUTTON_1` và `AD_BUTTON_2` trong `/bsetting`, định dạng `Tên nút | URL`. Nút trống hoặc URL không hợp lệ không hiển thị. Áp dụng cho status và kết quả mirror gửi cho người dùng, không thêm vào log quản trị.
+
+**Không chọn:** cấu hình riêng cho từng loại tin hoặc hardcode link; hai biến dùng chung đủ để đổi tên, đổi link hoặc ẩn từng nút độc lập.
