@@ -134,3 +134,9 @@
 **Chọn:** đổi link artifact công khai sang ZIP của `nightly.link`. Link cả run trỏ đến danh sách để người dùng chọn artifact. Link tải GitHub thường đi qua aria2 có menu 21 proxy; `GitHub Direct` hoặc không chọn trong 60 giây thì giữ nguyên URL gốc.
 
 **Không chọn:** tự dùng proxy hoặc gửi URL có query/fragment hay request có credential qua proxy; bulk và RSS cũng tải thẳng để không chờ nút. Không tự gom toàn bộ artifact của một run vì `nightly.link` cung cấp ZIP theo từng artifact.
+
+## Link tải Telegram khi bot phụ không đọc được kênh
+
+**Chọn:** giữ ưu tiên pool tải/stream, bỏ qua client không đọc được file và thử bot chính bằng quyền bot đã có. Dùng cùng thứ tự thử cho metadata và tải file; nếu các client đều không đọc được thì báo file không khả dụng thay vì HTTP 500.
+
+**Không chọn:** đổi quyền kênh hoặc phát hành lại link. Lỗi nằm ở khâu chọn client sau khi đã kiểm tra token tải.

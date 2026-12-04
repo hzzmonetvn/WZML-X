@@ -17,11 +17,15 @@ from time import monotonic
 
 from pyrogram import raw
 from pyrogram.errors import (
+    ChannelInvalid,
+    ChannelPrivate,
     FileMigrate,
     FileReferenceExpired,
     FileReferenceInvalid,
     FloodPremiumWait,
     FloodWait,
+    MessageIdInvalid,
+    PeerIdInvalid,
 )
 from pyrogram.file_id import FileId
 
@@ -209,11 +213,14 @@ async def get_fid(ci, client, chat_id, msg_id, force=False):
         hit = _fid_cache.get(key)
         if hit and not force and monotonic() - hit[1] < _FID_TTL:
             return hit[0]
-        msg = await client.get_messages(chat_id, msg_id)
+        try:
+            msg = await client.get_messages(chat_id, msg_id)
+        except (ChannelInvalid, ChannelPrivate, MessageIdInvalid, PeerIdInvalid, KeyError):
+            msg = None
         if msg is None or getattr(msg, "empty", False):
             _fid_cache.pop(key, None)
             _fid_locks.pop(key, None)
-            raise StreamGone(f"msg {msg_id} missing from {chat_id}")
+            raise StreamGone("Telegram media is unavailable to this client")
         try:
             fid = _fid_of(msg)
         except ValueError:
@@ -341,14 +348,20 @@ class StreamPool:
         self._sticky = {}
         self._lock = Lock()
         self._touched = {}
+        self._main_loads = {}
 
     def resolve(self):
         if TgClient.stream_bots:
-            return dict(TgClient.stream_bots), TgClient.stream_loads, True
-        return dict(TgClient.helper_bots), get_global_work_loads(), False
+            clients, loads, dedicated = TgClient.stream_bots, TgClient.stream_loads, True
+        else:
+            clients, loads, dedicated = TgClient.helper_bots, get_global_work_loads(), False
+        clients = dict(clients)
+        if TgClient.bot is not None:
+            clients[0] = TgClient.bot
+        return clients, loads, dedicated
 
     def ensure_pool(self, clients):
-        if self._pool is None or self._clients.keys() != clients.keys():
+        if self._pool is None or self._clients != clients:
             old = self._pool
             self._pool = MtprotoPool(clients)
             self._clients = clients
@@ -357,10 +370,10 @@ class StreamPool:
                 _retire(old)
         return self._pool
 
-    async def acquire(self, prof, n=1, sticky_key=None):
+    async def acquire(self, prof, n=1, sticky_key=None, exclude=()):
         clients, loads, _ = self.resolve()
         if not clients:
-            raise NoClientAvailable("no stream or helper bots are running")
+            raise NoClientAvailable("no Telegram bots are running")
         self.ensure_pool(clients)
         now = monotonic()
         async with self._lock:
@@ -370,6 +383,7 @@ class StreamPool:
                     got
                     and got[1] > now
                     and got[0] in clients
+                    and got[0] not in exclude
                     and self._cooldown.get(got[0], 0) < now
                     and loads.get(got[0], 0) < prof.max_per_client
                 ):
@@ -380,11 +394,20 @@ class StreamPool:
                 i
                 for i in clients
                 if i > 0
+                and i not in exclude
                 and self._cooldown.get(i, 0) < now
                 and loads.get(i, 0) < prof.max_per_client
             ]
             if not cand:
-                raise NoClientAvailable("all clients busy or cooling down")
+                if (
+                    0 in clients
+                    and 0 not in exclude
+                    and self._cooldown.get(0, 0) < now
+                    and self._main_loads.get(0, 0) < prof.max_per_client
+                ):
+                    self._main_loads[0] = self._main_loads.get(0, 0) + 1
+                    return [0], self._main_loads
+                raise NoClientAvailable("no eligible Telegram client is available")
             cand.sort(key=lambda i: loads.get(i, 0))
             picked = cand[: max(1, min(n, len(cand)))]
             for i in picked:
@@ -454,22 +477,35 @@ class HypertgStream:
 
     async def open(self):
         key = (self.chat_id, self.msg_id, self.viewer) if self.viewer else None
-        picked, loads = await POOL.acquire(
-            self.prof, self.prof.clients, sticky_key=key
-        )
-        self._idxs = picked
-        self._book = [(ci, loads) for ci in picked]
+        attempted = set()
         try:
-            for ci in self._idxs:
-                fid = await get_fid(ci, POOL.client(ci), self.chat_id, self.msg_id)
-                self._loc[ci] = (0, HypertgTransfer._location(fid))
-                self._dc[ci] = fid.dc_id
-                if self.fid is None:
-                    self.fid = fid
-                    self.size = int(getattr(fid, "file_size", 0) or 0)
-                    self.mime = getattr(fid, "mime_type", "") or ""
-                    self.name = getattr(fid, "file_name", "") or ""
-                    self.unique_id = getattr(fid, "unique_id", "") or ""
+            while not self._idxs:
+                try:
+                    picked, loads = await POOL.acquire(
+                        self.prof, self.prof.clients, sticky_key=key, exclude=attempted
+                    )
+                except NoClientAvailable:
+                    if attempted and attempted.issuperset(POOL.resolve()[0]):
+                        raise StreamGone("Telegram media is unavailable") from None
+                    raise
+                attempted.update(picked)
+                self._book.extend((ci, loads) for ci in picked)
+                for ci in picked:
+                    try:
+                        fid = await get_fid(ci, POOL.client(ci), self.chat_id, self.msg_id)
+                    except StreamGone:
+                        await POOL.release([(ci, loads)])
+                        self._book.remove((ci, loads))
+                        continue
+                    self._idxs.append(ci)
+                    self._loc[ci] = (0, HypertgTransfer._location(fid))
+                    self._dc[ci] = fid.dc_id
+                    if self.fid is None:
+                        self.fid = fid
+                        self.size = int(getattr(fid, "file_size", 0) or 0)
+                        self.mime = getattr(fid, "mime_type", "") or ""
+                        self.name = getattr(fid, "file_name", "") or ""
+                        self.unique_id = getattr(fid, "unique_id", "") or ""
         except BaseException:
             await shield(self._release())
             raise
@@ -696,9 +732,14 @@ async def probe(chat_id, msg_id):
     clients, _, _ = POOL.resolve()
     if not clients:
         raise NoClientAvailable("no stream or helper bots are running")
-    POOL.ensure_pool(clients)
-    ci = next(iter(clients))
-    fid = await get_fid(ci, clients[ci], chat_id, msg_id)
+    for ci, client in clients.items():
+        try:
+            fid = await get_fid(ci, client, chat_id, msg_id)
+            break
+        except StreamGone:
+            continue
+    else:
+        raise StreamGone("Telegram media is unavailable")
     return {
         "name": getattr(fid, "file_name", "") or "",
         "size": int(getattr(fid, "file_size", 0) or 0),
